@@ -1,10 +1,11 @@
-import ts from '@typescript/typescript6';
 /**
  * 호출이 Testing Library 의 렌더 결과로 계산되는지 고정한다.
  *
  * 렌더 결과로 계산되면 `vacuous-assertion` 이 그 존재 확인을 잡는다. 그래서 결과를 증명할 수 없는
  * 경우(목, 비동기, 모양이 다른 return, 덮어쓴 키, 깊은 래퍼)가 UNKNOWN 인지를 함께 적는다.
  */
+
+import ts from '@typescript/typescript6';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -67,7 +68,7 @@ describe('라이브러리 렌더러', () => {
     expect(inDocumentOf(hook)).toBe('no');
   });
 
-  it('네임스페이스·별칭 import 를 따라간다', () => {
+  it('네임스페이스, 별칭 import 를 따라간다', () => {
     const values = computeAll(
       "import * as rtl from '@testing-library/react';\nimport { render as draw } from '@testing-library/react';\nconst a = rtl.render(<A />);\nconst b = draw(<A />);",
     );
@@ -92,6 +93,14 @@ describe('라이브러리 목', () => {
     ["vi.doMock('@testing-library/react/pure')"],
   ])('%s 가 있으면 결과를 모른다', (mock) => {
     const { view } = computeAll(`${RTL}\n${mock};\nconst view = render(<A />);`);
+    expect(view).toBe(UNKNOWN);
+  });
+
+  it('렌더 래퍼가 든 모듈을 목으로 바꾸면 결과를 모른다', () => {
+    const { view } = computeAll(
+      "import { renderWithTheme } from './utils';\nvi.mock('./utils', () => ({ renderWithTheme: () => ({ container: null }) }));\nconst view = renderWithTheme(<A />);",
+      { 'src/utils.ts': `${RTL}\nexport const renderWithTheme = (ui) => render(ui);` },
+    );
     expect(view).toBe(UNKNOWN);
   });
 

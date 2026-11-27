@@ -1,8 +1,9 @@
-import ts from '@typescript/typescript6';
 /**
  * import specifier 를 작업 디렉터리 기준 경로로 푼다. TypeScript 의 모듈 해석을 그대로 쓰므로
- * tsconfig 의 `extends`·`paths`·`baseUrl` 을 따른다.
+ * tsconfig 의 `extends`, `paths`, `baseUrl` 을 따른다.
  */
+
+import ts from '@typescript/typescript6';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -34,17 +35,27 @@ export const createResolver = ({ root, compilerOptions }) => {
     options.module ??= ts.ModuleKind.ESNext;
     options.moduleResolution = ts.ModuleResolutionKind.Bundler;
   }
-  const cache = ts.createModuleResolutionCache(root, (fileName) => fileName, options);
-  return (importerPath, specifier) => {
-    // `?raw`·`#frag` 같은 번들러 접미사를 뗀다.
-    const bare = specifier.replace(/[?#].*$/u, '');
-    if (bare === '') {
-      return null;
-    }
-    const { resolvedModule } = ts.resolveModuleName(bare, path.join(root, importerPath), options, ts.sys, cache);
+  // 엔진은 렌더 호출을 판정할 때마다 import 를 다시 푼다. 결과는 디렉터리와 specifier 로만 정해지므로
+  // 한 번 푼 것을 그대로 돌려준다. TypeScript 의 해석 캐시는 실패한 조회 경로까지 들고 있어 쓰지 않는다.
+  // 테스트 1만 3천 개 저장소에서 그 캐시를 붙이면 힙이 기본 한도(4GB)를 넘었다.
+  const resolved = new Map();
+  const resolve = (bare, importerPath) => {
+    const { resolvedModule } = ts.resolveModuleName(bare, path.join(root, importerPath), options, ts.sys);
     if (!resolvedModule || resolvedModule.isExternalLibraryImport) {
       return null;
     }
     return toPosix(path.relative(root, resolvedModule.resolvedFileName));
+  };
+  return (importerPath, specifier) => {
+    // `?raw`, `#frag` 같은 번들러 접미사를 뗀다.
+    const bare = specifier.replace(/[?#].*$/u, '');
+    if (bare === '') {
+      return null;
+    }
+    const key = `${path.posix.dirname(importerPath)}\0${bare}`;
+    if (!resolved.has(key)) {
+      resolved.set(key, resolve(bare, importerPath));
+    }
+    return resolved.get(key);
   };
 };

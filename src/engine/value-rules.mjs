@@ -17,15 +17,15 @@ import ts from '@typescript/typescript6';
 
 import { ASYMMETRIC_TYPES, createEvaluator, GLOBAL_VALUES, isFunctionLike } from './static-evaluator.mjs';
 import { containsPresent, containsUnknown, FUNCTION, holds, Present, UNKNOWN } from './static-values.mjs';
-import { isMockFunctionFactory } from './test-runner.mjs';
+import { isMockFunctionFactory, mockedModulesOf } from './test-runner.mjs';
 
 /**
- * 규칙 이름. 진단은 사람이 읽는 문구 없이 `rule`·`kind` 같은 코드만 담고, 문구는 소비자가 고른다.
+ * 규칙 이름. 진단은 사람이 읽는 문구 없이 `rule`, `kind` 같은 코드만 담고, 문구는 소비자가 고른다.
  *
- * - `inert-test` kind: `restatement`·`existence`·`tautology`·`mock`
- * - `vacuous-assertion` kind: `fixed-value`·`render-result`
+ * - `inert-test` kind: `restatement`, `existence`, `tautology`, `mock`
+ * - `vacuous-assertion` kind: `fixed-value`, `render-result`
  * - `duplicate-test`: `duplicateOf: { line, title }`
- * - `source-text-read` kind: `raw-import`·`file-read`
+ * - `source-text-read` kind: `raw-import`, `file-read`
  * - `i18n-literal-assertion`: 없음
  */
 export const RULES = Object.freeze([
@@ -84,9 +84,9 @@ const SOURCE_CODE_PATTERN = /\.(?:[cm]?[jt]sx?|css|scss|less)$/u;
 /** 화면에서 문구로 요소를 찾는 Testing Library 쿼리 */
 const COPY_QUERY_PATTERN =
   /^(?:get|query|find)(?:All)?By(?:Text|LabelText|PlaceholderText|Title|AltText|DisplayValue|Role)$/u;
-/** 화면에 그려진 글자를 보는 매처. toBe·toEqual 같은 값 비교는 데이터 비교와 구분할 수 없어 보지 않는다 */
+/** 화면에 그려진 글자를 보는 매처. toBe, toEqual 같은 값 비교는 데이터 비교와 구분할 수 없어 보지 않는다 */
 const COPY_MATCHERS = new Set(['toHaveTextContent', 'toHaveAccessibleName', 'toHaveAccessibleDescription']);
-/** 테스트가 쓰는 픽스처·목 모듈의 경로. 여기서 온 문장은 테스트가 넣은 데이터다 */
+/** 테스트가 쓰는 픽스처, 목 모듈의 경로. 여기서 온 문장은 테스트가 넣은 데이터다 */
 export const DEFAULT_FIXTURE_MODULE_PATTERN =
   /(?:^|\/)(?:__fixtures__|__mocks__|__tests__|fixtures?|mocks?|tests?|test-utils|testUtils)\/|(?:fixtures?|mocks?|stubs?|factory|factories|test-utils|testUtils)\.[cm]?[jt]sx?$/iu;
 
@@ -120,7 +120,7 @@ const titleOf = (node, sourceFile) => {
 };
 
 /**
- * 주석·공백을 뺀 토큰열. 스캐너를 따로 돌리지 않고 파싱된 트리의 잎을 읽는다.
+ * 주석, 공백을 뺀 토큰열. 스캐너를 따로 돌리지 않고 파싱된 트리의 잎을 읽는다.
  * 스캐너는 문맥 없이 템플릿 리터럴의 `}` 뒤를 코드로 읽어, 문자열 안의 공백만 다른 두 본문을 같다고 본다.
  */
 const tokenKey = (node, sourceFile) => {
@@ -151,7 +151,7 @@ const unwrap = (expression) => {
   return current;
 };
 
-/** 식 안에 실행(호출·생성·대입·증감·await·JSX·함수)이 있는가 */
+/** 식 안에 실행(호출, 생성, 대입, 증감, await, JSX, 함수)이 있는가 */
 const hasExecution = (expression) => {
   let found = false;
   const visit = (node) => {
@@ -197,7 +197,7 @@ const hasExecution = (expression) => {
  * }} host 경로는 host 가 정한 한 가지 기준(CLI 는 작업 디렉터리 기준)을 그대로 쓴다
  * @param {{
  *   rules?: Iterable<string>,
- *   i18nMessages?: ReadonlySet<string>,
+ *   i18nMessages?: Iterable<string>,
  *   fixtureModulePattern?: RegExp,
  *   globModules?: Iterable<string>,
  * }} [options]
@@ -211,8 +211,10 @@ export const createProject = (host, options = {}) => {
   if (unknownRules.length > 0) {
     throw new Error(`Unknown rule: ${unknownRules.join(', ')}`);
   }
-  const i18nMessages = options.i18nMessages ?? new Set();
+  const i18nMessages = new Set(options.i18nMessages ?? []);
   const fixtureModulePattern = options.fixtureModulePattern ?? DEFAULT_FIXTURE_MODULE_PATTERN;
+  // `g`, `y` 플래그는 `.test()` 사이에 lastIndex 를 남겨 같은 경로의 판정이 번갈아 바뀐다.
+  const fixturePattern = new RegExp(fixtureModulePattern.source, fixtureModulePattern.flags.replace(/[gy]/gu, ''));
   const globModules = new Set(options.globModules ?? DEFAULT_GLOB_MODULES);
   const { compute, computeIdentifier, findDeclaration, getFile, isGlobal, isRunnerExpect, markTestFile } =
     createEvaluator(host);
@@ -612,7 +614,7 @@ export const createProject = (host, options = {}) => {
     return nameless;
   };
 
-  /** 단언 대상이 늘 존재하는 렌더 결과(`render` 의 결과·container·baseElement 등)이고 매처가 존재만 본다 */
+  /** 단언 대상이 늘 존재하는 렌더 결과(`render` 의 결과, container, baseElement 등)이고 매처가 존재만 본다 */
   const isAlwaysPresent = ({ subject, args, ...expectation }, file) => {
     if (args.length > 0) {
       return false;
@@ -699,13 +701,18 @@ export const createProject = (host, options = {}) => {
       clause.namedBindings.elements.every((element) => element.isTypeOnly),
     );
 
-  /** 저장소 파일을 텍스트로 읽는 import. 읽기만 하고 쓰지 않는 fs·glob 사용과, 소스 코드를 `?raw` 로 들여오는 것 */
+  /** 저장소 파일을 텍스트로 읽는 import. 읽기만 하고 쓰지 않는 fs, glob 사용과, 소스 코드를 `?raw` 로 들여오는 것 */
   const findSourceReads = (file) => {
     const findings = [];
     const { sourceFile } = file;
     const writesFiles = FILE_WRITE_PATTERN.test(sourceFile.text);
     const readsFiles = FILE_READ_PATTERN.test(sourceFile.text);
+    // 목으로 바꾼 모듈은 실제 파일을 읽지 않는다. `vi.mock(import('node:fs'))` 의 import 도 여기서 빠진다.
+    const mocked = new Set(mockedModulesOf(sourceFile));
     const check = (node, specifier) => {
+      if (mocked.has(specifier)) {
+        return;
+      }
       const bare = specifier.replace(/[?#].*$/u, '');
       const isRawSource =
         specifier.endsWith('?raw') && SOURCE_CODE_PATTERN.test(host.resolveModule(file.path, bare) ?? bare);
@@ -741,12 +748,12 @@ export const createProject = (host, options = {}) => {
 
   // --- i18n-literal-assertion ------------------------------------------------
 
-  /** 테스트가 import 한 픽스처·목 모듈의 글자. 여기 있는 문장은 테스트가 넣은 데이터다 */
+  /** 테스트가 import 한 픽스처, 목 모듈의 글자. 여기 있는 문장은 테스트가 넣은 데이터다 */
   const fixtureTexts = (file) =>
     file.sourceFile.statements
       .filter((statement) => ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier))
       .map((statement) => host.resolveModule(file.path, statement.moduleSpecifier.text))
-      .filter((targetPath) => targetPath && fixtureModulePattern.test(targetPath))
+      .filter((targetPath) => targetPath && fixturePattern.test(targetPath))
       .map((targetPath) => collapseSpaces(host.readFile(targetPath) ?? ''));
 
   /** 쿼리 이름을 가진 호출이 Testing Library 의 것인가. 파일에서 직접 정의한 같은 이름의 함수는 아니다 */
@@ -867,9 +874,13 @@ export const createProject = (host, options = {}) => {
       if (block.skipped || duplicated.has(block)) {
         continue;
       }
-      const kind = enabled.has('inert-test') ? classifyInertBlock(block, file) : null;
+      // inert-test 를 꺼도 그 블록은 vacuous-assertion 대상이 아니다(고칠 테스트가 아니라 지울 테스트다).
+      const kind =
+        enabled.has('inert-test') || enabled.has('vacuous-assertion') ? classifyInertBlock(block, file) : null;
       if (kind) {
-        findings.push({ rule: 'inert-test', kind, ...positionOf(block.node), subject: block.titlePath });
+        if (enabled.has('inert-test')) {
+          findings.push({ rule: 'inert-test', kind, ...positionOf(block.node), subject: block.titlePath });
+        }
         continue;
       }
       if (!enabled.has('vacuous-assertion')) {

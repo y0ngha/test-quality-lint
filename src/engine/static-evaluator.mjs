@@ -2,7 +2,7 @@
  * 식을 실행 없이 실제 값으로 만드는 평가기.
  *
  * 테스트가 import 한 이름을 소스의 선언까지 따라가(재수출, 네임스페이스, enum, 펼침, JSON) 리터럴이면
- * 그 값을 돌려준다. 호출·getter·환경값처럼 실행해야 정해지는 것은 UNKNOWN 이다. 타입 검사기는 쓰지
+ * 그 값을 돌려준다. 호출, getter, 환경값처럼 실행해야 정해지는 것은 UNKNOWN 이다. 타입 검사기는 쓰지
  * 않는다. 이름은 파일 안의 스코프를 직접 거슬러 올라가 찾는다.
  */
 import ts from '@typescript/typescript6';
@@ -33,7 +33,7 @@ const scriptKindOf = (filePath) => {
   if (filePath.endsWith('.tsx')) {
     return ts.ScriptKind.TSX;
   }
-  // `.js` 에 JSX 를 쓰는 저장소가 있어 JSX 로 읽는다. `.mjs`·`.cjs` 는 Node 모듈이라 JSX 가 없다.
+  // `.js` 에 JSX 를 쓰는 저장소가 있어 JSX 로 읽는다. `.mjs`, `.cjs` 는 Node 모듈이라 JSX 가 없다.
   if (filePath.endsWith('.jsx') || filePath.endsWith('.js')) {
     return ts.ScriptKind.JSX;
   }
@@ -331,7 +331,7 @@ export const createEvaluator = (host) => {
       return UNKNOWN;
     }
     const value = computeDeclaration(record, file);
-    // 블록 밖에서 선언한 객체·배열은 다른 테스트와 공유하는 상태일 수 있다. 바뀔 수 없는 원시값만 믿는다.
+    // 블록 밖에서 선언한 객체, 배열은 다른 테스트와 공유하는 상태일 수 있다. 바뀔 수 없는 원시값만 믿는다.
     const isShared = file.isTest && record.type === 'const' && !isInsideBlock(record.declaration, file);
     return isShared && !isPrimitive(value) ? UNKNOWN : value;
   };
@@ -382,7 +382,7 @@ export const createEvaluator = (host) => {
       } else if (ts.isShorthandPropertyAssignment(property)) {
         result[key] = computeIdentifier(property.name, file);
       } else {
-        // 메서드는 부르지 않는 한 함수 값이다. getter·setter 는 읽는 순간 코드가 돈다.
+        // 메서드는 부르지 않는 한 함수 값이다. getter, setter 는 읽는 순간 코드가 돈다.
         result[key] = ts.isMethodDeclaration(property) ? FUNCTION : UNKNOWN;
       }
     }
@@ -426,7 +426,7 @@ export const createEvaluator = (host) => {
     if (!isPrimitive(left) || !isPrimitive(right)) {
       return UNKNOWN;
     }
-    // `in`·`instanceof` 와 대입은 여기 없다. `'key' in OBJ` 는 "이 키가 없어야 한다"는 제약으로 쓰인다.
+    // `in`, `instanceof` 와 대입은 여기 없다. `'key' in OBJ` 는 "이 키가 없어야 한다"는 제약으로 쓰인다.
     const operations = {
       [ts.SyntaxKind.PlusToken]: () => left + right,
       [ts.SyntaxKind.MinusToken]: () => left - right,

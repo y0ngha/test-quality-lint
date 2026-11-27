@@ -2,7 +2,7 @@
  * 계산한 값만으로 단언이 성립하는지 따지는 비교를 매처별로 고정한다.
  *
  * `null`(모른다)은 규칙이 통과로 보는 값이다. 그래서 "판정하면 안 되는 경우가 null 인가"를
- * "참·거짓이 맞는가"만큼 적는다.
+ * "참, 거짓이 맞는가"만큼 적는다.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -56,7 +56,7 @@ describe('holds: 값 비교', () => {
     expect(check('toEqual', [1], [[1, 2]])).toBe(false);
   });
 
-  it('함수·정규식·Present 가 비교에 닿으면 판정하지 않는다', () => {
+  it('함수, 정규식, Present 가 비교에 닿으면 판정하지 않는다', () => {
     expect(check('toEqual', { run: FUNCTION }, [{ run: FUNCTION }])).toBeNull();
     expect(check('toEqual', [new RegExp('', 'u')], [[new RegExp('', 'u')]])).toBeNull();
     expect(check('toEqual', new Present(), [{}])).toBeNull();
@@ -93,7 +93,7 @@ describe('holds: 비대칭 매처', () => {
 });
 
 describe('holds: 모양 매처', () => {
-  it('toHaveLength 는 문자열·배열만 본다', () => {
+  it('toHaveLength 는 문자열, 배열만 본다', () => {
     expect(check('toHaveLength', 'ab', [2])).toBe(true);
     expect(check('toHaveLength', [1], [2])).toBe(false);
     expect(check('toHaveLength', { length: 2 }, [2])).toBeNull();
@@ -120,7 +120,7 @@ describe('holds: 모양 매처', () => {
     expect(check('toMatchObject', { a: 1 }, [{ b: 1 }])).toBe(false);
   });
 
-  it('toBeOneOf·toBeTypeOf', () => {
+  it('toBeOneOf, toBeTypeOf', () => {
     expect(check('toBeOneOf', 'b', [['a', 'b']])).toBe(true);
     expect(check('toBeTypeOf', FUNCTION, ['function'])).toBe(true);
   });
@@ -142,7 +142,7 @@ describe('holds: toBeInTheDocument', () => {
   });
 });
 
-describe('containsUnknown · containsPresent', () => {
+describe('containsUnknown, containsPresent', () => {
   it('안쪽까지 찾고 순환 참조에서 멈춘다', () => {
     const cyclic: Record<string, unknown> = { a: 1 };
     cyclic.self = cyclic;

@@ -1,7 +1,7 @@
 /**
- * Testing Library 의 `render`·`renderHook` 호출을 알아보고 그 결과를 Present 값으로 만든다.
+ * Testing Library 의 `render`, `renderHook` 호출을 알아보고 그 결과를 Present 값으로 만든다.
  *
- * `render` 는 언제나 결과 객체를 돌려주고, 그 `container`·`baseElement` 는 언제나 문서에 붙은 노드다.
+ * `render` 는 언제나 결과 객체를 돌려주고, 그 `container`, `baseElement` 는 언제나 문서에 붙은 노드다.
  * 그래서 `expect(container).toBeTruthy()` 는 무엇을 렌더하든 참이다. 이것을 증명하려면 호출이 정말
  * 라이브러리의 `render` 에 닿는지 알아야 한다. 직접 import, 별칭, 네임스페이스, 재수출, 그리고
  * `render` 결과를 그대로(또는 펼쳐서) 돌려주는 래퍼 함수(`renderWithTheme` 등)를 따라간다.
@@ -97,7 +97,7 @@ const hookResult = () => new Present({ members: { result: new Present(), rerende
  */
 export const createRenderResolver = ({ host, getFile, findDeclaration, topLevelDeclaration }) => {
   const mockedLibrary = new WeakMap();
-  /** 테스트가 라이브러리를 목으로 바꿨는가(`vi.mock`·`jest.mock`·`vi.mock(import(...))`) */
+  /** 테스트가 라이브러리를 목으로 바꿨는가(`vi.mock`, `jest.mock`, `vi.mock(import(...))`) */
   const isLibraryMocked = (file) => {
     if (!mockedLibrary.has(file)) {
       mockedLibrary.set(
@@ -107,6 +107,19 @@ export const createRenderResolver = ({ host, getFile, findDeclaration, topLevelD
     }
     return mockedLibrary.get(file);
   };
+  const mockedTargets = new WeakMap();
+  /** 파일이 목으로 바꾼 모듈. 해석되면 경로로, 아니면 specifier 로 둔다 */
+  const mockedTargetsOf = (file) => {
+    if (!mockedTargets.has(file)) {
+      const targets = mockedModulesOf(file.sourceFile).map(
+        (specifier) => host.resolveModule(file.path, specifier) ?? specifier,
+      );
+      mockedTargets.set(file, new Set(targets));
+    }
+    return mockedTargets.get(file);
+  };
+  /** 지금 판정하는 호출이 있는 파일의 목. 래퍼를 따라가도 이 파일의 목이 적용된다 */
+  let mocked = new Set();
 
   /** 이름이 가리키는 것: 라이브러리 렌더러({ library }), 함수({ fn, file }), 그 밖(null) */
   const targetOfRecord = (record, file, seen) => {
@@ -114,13 +127,13 @@ export const createRenderResolver = ({ host, getFile, findDeclaration, topLevelD
       return null;
     }
     if (record.type === 'import') {
-      if (record.typeOnly) {
+      const targetPath = host.resolveModule(file.path, record.specifier);
+      if (record.typeOnly || mocked.has(targetPath ?? record.specifier)) {
         return null;
       }
       if (LIBRARY_MODULES.has(record.specifier)) {
         return RENDERERS.has(record.imported) ? { library: record.imported } : null;
       }
-      const targetPath = host.resolveModule(file.path, record.specifier);
       const target = targetPath && /\.[cm]?[jt]sx?$/u.test(targetPath) ? getFile(targetPath) : null;
       return target && record.imported !== '*' ? exportTarget(target, record.imported, seen) : null;
     }
@@ -275,6 +288,9 @@ export const createRenderResolver = ({ host, getFile, findDeclaration, topLevelD
     // 테스트가 라이브러리를 목으로 바꿨으면 render 가 무엇을 돌려줄지 모른다.
     if (depth > MAX_WRAPPER_DEPTH || (depth === 0 && isLibraryMocked(file))) {
       return null;
+    }
+    if (depth === 0) {
+      mocked = mockedTargetsOf(file);
     }
     const target = targetOfCallee(call.expression, file);
     if (!target) {

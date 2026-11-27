@@ -2,12 +2,12 @@
  * 실행 없이 계산한 값을 담는 표식과, 그 값만으로 단언이 성립하는지 따지는 비교.
  *
  * `static-evaluator.mjs` 가 식을 값으로 만들고, 여기서 그 값을 vitest 매처의 뜻대로 비교한다.
- * 결과는 true·false·null(모른다) 셋 중 하나다. 판정하지 못하면 null 이고, 규칙은 null 을 통과로 본다.
+ * 결과는 true, false, null(모른다) 셋 중 하나다. 판정하지 못하면 null 이고, 규칙은 null 을 통과로 본다.
  */
 
-/** 계산하지 못한 값. 객체·배열 안에 들어 있을 수 있고, 닿은 단언은 판정하지 않는다 */
+/** 계산하지 못한 값. 객체, 배열 안에 들어 있을 수 있고, 닿은 단언은 판정하지 않는다 */
 const UNKNOWN = Symbol('unknown');
-/** 함수·클래스 값. 부르지 않는 한 데이터로 다룬다 */
+/** 함수, 클래스 값. 부르지 않는 한 데이터로 다룬다 */
 const FUNCTION = Symbol('function');
 
 /** `expect.any(String)` 같은 비대칭 매처를 계산 결과로 들고 다니는 표식 */
@@ -20,7 +20,7 @@ class Asymmetric {
 
 /**
  * 실행 결과로 반드시 존재하는 객체. 내용은 모르고, 알려진 멤버(`members`)만 읽을 수 있다.
- * Testing Library 의 `render` 결과와 그 `container` 가 그렇다. `inDocument` 는 문서에 붙어 있는지(true·null).
+ * Testing Library 의 `render` 결과와 그 `container` 가 그렇다. `inDocument` 는 문서에 붙어 있는지(true, null).
  */
 class Present {
   constructor({ inDocument = null, members = {} } = {}) {
@@ -32,7 +32,7 @@ class Present {
 /** 판정할 수 없는 비교를 만났을 때 던진다. 잡은 쪽은 "모른다"로 처리한다 */
 class Undecidable extends Error {}
 
-/** 값이 있는지·참인지만 보는 매처. 부정해도 뜻이 같은 종류라 `not` 을 허용한다 */
+/** 값이 있는지, 참인지만 보는 매처. 부정해도 뜻이 같은 종류라 `not` 을 허용한다 */
 const PRESENCE_MATCHERS = new Set(['toBeDefined', 'toBeUndefined', 'toBeNull', 'toBeTruthy', 'toBeFalsy', 'toBeNaN']);
 
 const isPrimitive = (value) => value === null || (typeof value !== 'object' && typeof value !== 'symbol');
@@ -103,7 +103,7 @@ const matchesAsymmetric = (actual, expected, strict) => {
   return isPlainObject(actual) && isSubset(actual, expected.sample, strict);
 };
 
-/** vitest 의 toEqual(strict=false)·toStrictEqual(strict=true) 과 같은 뜻의 비교. 모르는 값을 만나면 던진다 */
+/** vitest 의 toEqual(strict=false), toStrictEqual(strict=true) 과 같은 뜻의 비교. 모르는 값을 만나면 던진다 */
 const isEqual = (actual, expected, strict) => {
   if (expected instanceof Asymmetric) {
     return matchesAsymmetric(actual, expected, strict);
@@ -220,8 +220,8 @@ const holdsValue = ({ matcher, readsLength }, actual, expected) => {
 };
 
 /**
- * 계산한 값만으로 단언이 성립하는가. true·false·null(모른다) 중 하나를 돌려준다.
- * 여기서 다루지 않는 매처는 모른다로 둔다. 부정·대소 비교·정규식은 값에 거는 제약이라 일부러 다루지 않는다.
+ * 계산한 값만으로 단언이 성립하는가. true, false, null(모른다) 중 하나를 돌려준다.
+ * 여기서 다루지 않는 매처는 모른다로 둔다. 부정, 대소 비교, 정규식은 값에 거는 제약이라 일부러 다루지 않는다.
  * 상수가 범위를 벗어나거나 금지한 값이 되는 것을 막는 가드일 수 있다.
  */
 const holds = (expectation, actual, expected) => {

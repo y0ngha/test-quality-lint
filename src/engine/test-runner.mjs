@@ -8,12 +8,12 @@ import ts from '@typescript/typescript6';
 
 /** `expect` 를 내보내는 모듈. 전역 `expect` 도 같은 것으로 본다 */
 export const EXPECT_MODULES = new Set(['vitest', '@jest/globals']);
-/** `fn()`·`mock()` 을 가진 러너 객체 */
+/** `fn()`, `mock()` 을 가진 러너 객체 */
 export const MOCK_OBJECTS = new Set(['vi', 'jest']);
 /** 모듈을 목으로 바꾸는 메서드 */
 const MODULE_MOCK_METHODS = new Set(['mock', 'doMock', 'unstable_mockModule']);
 
-/** `vi.fn` · `jest.fn` 인가 */
+/** `vi.fn`, `jest.fn` 인가 */
 export const isMockFunctionFactory = (receiver, method) =>
   ts.isIdentifier(receiver) && MOCK_OBJECTS.has(receiver.text) && method === 'fn';
 

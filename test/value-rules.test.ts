@@ -62,7 +62,7 @@ describe('inert-test: 상수 재진술', () => {
     expect(analyzeBody(source, body)).toEqual(inert('restatement'));
   });
 
-  it('재수출·네임스페이스·enum·펼침을 따라간다', () => {
+  it('재수출, 네임스페이스, enum, 펼침을 따라간다', () => {
     const files = {
       'src/base.ts': "export const BASE = { a: 'x' };\nexport enum Kind { One = 'one' }",
       'src/x.ts': "import { BASE } from './base';\nexport { Kind } from './base';\nexport const X = { ...BASE, b: 2 };",
@@ -207,7 +207,7 @@ describe('inert-test: 정의 여부', () => {
   const source = 'export function run() { return 1; }\nexport class Box {}\nexport const arrow = () => 1;';
   const imports = "import { run, Box, arrow } from './x';";
 
-  it('함수·클래스가 정의됐는지만 보면 잡는다', () => {
+  it('함수, 클래스가 정의됐는지만 보면 잡는다', () => {
     const body =
       "it('t', () => { expect(run).toBeDefined(); expect(typeof Box).toBe('function'); expect(arrow).toBeInstanceOf(Function); expect(run).not.toBeUndefined(); });";
     expect(analyzeBody(source, body, imports)).toEqual(inert('existence'));
@@ -387,6 +387,13 @@ describe('source-text-read', () => {
     expect(analyze({ 'src/a.test.ts': mocked })).toEqual([]);
     expect(analyze({ 'src/icon.svg': '<svg />', 'src/a.test.ts': fixture })).toEqual([]);
   });
+
+  it.each([
+    [`import { readFileSync } from 'node:fs';\nvi.mock('node:fs');${READ}`],
+    [`vi.mock(import('node:fs'), () => ({ readFileSync: vi.fn() }));${READ}`],
+  ])('목으로 바꾼 fs 를 import 해도 잡지 않는다: %s', (text) => {
+    expect(analyze({ 'src/a.test.ts': text })).toEqual([]);
+  });
 });
 
 describe('문구 시트 import', () => {
@@ -495,7 +502,7 @@ describe('vacuous-assertion: 늘 존재하는 렌더 결과', () => {
   const analyzeTest = (body: string, extra: Record<string, string> = {}) =>
     analyze({ ...extra, 'src/a.test.tsx': `${RTL}\n${body}` }, 'src/a.test.tsx');
 
-  it('render 결과와 container·baseElement 의 존재 확인을 잡는다', () => {
+  it('render 결과와 container, baseElement 의 존재 확인을 잡는다', () => {
     const body =
       "it('t', () => { const { container, baseElement } = render(<A />); const view = render(<B />);" +
       ' expect(container).toBeTruthy(); expect(container).toBeInTheDocument(); expect(baseElement).toBeDefined();' +
@@ -503,7 +510,7 @@ describe('vacuous-assertion: 늘 존재하는 렌더 결과', () => {
     expect(analyzeTest(body)).toEqual(flagged(6));
   });
 
-  it('별칭·이름 바꾼 구조 분해·네임스페이스·renderHook 결과도 잡는다', () => {
+  it('별칭, 이름 바꾼 구조 분해, 네임스페이스, renderHook 결과도 잡는다', () => {
     const body =
       "import * as rtl from '@testing-library/react';\n" +
       "import { render as draw } from '@testing-library/react';\n" +
@@ -627,6 +634,31 @@ describe('옵션', () => {
     expect(analyze(files, 'src/a.test.ts', { rules: ['source-text-read'] }).map((finding) => finding.rule)).toEqual([
       'source-text-read',
     ]);
+  });
+
+  it('inert-test 를 꺼도 그 블록을 vacuous-assertion 으로 넘기지 않는다', () => {
+    const inert = { 'src/a.test.ts': "it('t', () => { expect(true).toBe(true); });" };
+    expect(analyze(inert, 'src/a.test.ts', { rules: ['vacuous-assertion'] })).toEqual([]);
+  });
+
+  it('i18nMessages 는 배열도 받는다', () => {
+    const query = { 'src/a.test.tsx': "it('t', () => { screen.getByText('프로젝트를 선택하세요'); });" };
+    expect(analyze(query, 'src/a.test.tsx', { i18nMessages: SHEET })).toHaveLength(1);
+  });
+
+  it('fixtureModulePattern 의 g 플래그가 파일마다 판정을 바꾸지 않는다', () => {
+    const body =
+      "import { ROW } from './seed';\nit('t', () => { render(<Row row={ROW} />); screen.getByText('프로젝트를 선택하세요'); });";
+    const project = createMemoryProject(
+      {
+        'src/seed.ts': "export const ROW = { memo: '프로젝트를 선택하세요' };",
+        'src/a.test.tsx': body,
+        'src/b.test.tsx': body,
+      },
+      { fixtureModulePattern: /seed\.ts$/gu },
+    );
+    expect(project.analyzeTestFile('src/a.test.tsx')).toEqual([]);
+    expect(project.analyzeTestFile('src/b.test.tsx')).toEqual([]);
   });
 
   it('알 수 없는 규칙 이름은 받지 않는다', () => {
