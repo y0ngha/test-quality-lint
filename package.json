@@ -1,0 +1,31 @@
+{
+  "name": "test-value-guard",
+  "version": "0.1.0",
+  "description": "Flag tests that cannot catch regressions: inert tests, always-true assertions, duplicates, source-text reads and translated-sentence assertions.",
+  "type": "module",
+  "bin": {
+    "test-value-guard": "src/cli.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.14"
+  },
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run",
+    "lint": "oxlint src test",
+    "fmt": "oxfmt src test",
+    "fmt:check": "oxfmt --check src test",
+    "check": "pnpm lint && pnpm fmt:check && pnpm test"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@typescript/typescript6": "^6.0.2"
+  }
+}

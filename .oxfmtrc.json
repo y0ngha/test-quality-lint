@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "semi": true,
+  "arrowParens": "always",
+  "proseWrap": "never",
+  "sortImports": {
+    "groups": ["type-import", ["value-builtin", "value-external"], "value-internal", ["value-parent", "value-sibling", "value-index"], "unknown"]
+  },
+  "ignorePatterns": ["node_modules", "coverage", "pnpm-lock.yaml"]
+}
