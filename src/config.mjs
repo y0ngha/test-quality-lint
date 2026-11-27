@@ -1,15 +1,15 @@
 /**
- * 설정 파일(`test-value-guard.config.json`)을 읽고 기본값을 채운다. 모든 경로는 작업 디렉터리 기준이다.
+ * 설정 파일(`tql.config.json`)을 읽고 기본값을 채운다. 모든 경로는 작업 디렉터리 기준이다.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const CONFIG_FILE = 'test-value-guard.config.json';
+export const CONFIG_FILE = 'tql.config.json';
 
 const DEFAULTS = {
   include: ['**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
   exclude: ['**/node_modules', '**/dist', '**/build', '**/coverage', '**/.git'],
-  baseline: 'test-value-baseline.json',
+  baseline: 'tql-baseline.json',
   tsconfig: 'tsconfig.json',
 };
 

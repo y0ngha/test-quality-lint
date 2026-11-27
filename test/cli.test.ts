@@ -15,7 +15,7 @@ const roots: string[] = [];
 
 /** 임시 디렉터리에 파일을 만들고 그 경로를 돌려준다 */
 const createRepo = (files: Record<string, string>) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'test-value-guard-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tql-'));
   roots.push(root);
   writeFiles(root, files);
   return root;
@@ -100,7 +100,7 @@ describe('기준선', () => {
 describe('설정', () => {
   it('rules 에 적은 규칙만 판정한다', () => {
     const root = createRepo({
-      'test-value-guard.config.json': JSON.stringify({ rules: ['source-text-read'] }),
+      'tql.config.json': JSON.stringify({ rules: ['source-text-read'] }),
       'x.ts': 'export const X = { a: 1 };',
       'a.test.ts': `import { readFileSync } from 'node:fs';\n${INERT}\nit('u', () => { expect(readFileSync(f, 'utf8')).toBe(''); });`,
     });
@@ -109,7 +109,7 @@ describe('설정', () => {
 
   it('i18n 카탈로그의 중첩 문장을 locale 로 골라 쓴다', () => {
     const root = createRepo({
-      'test-value-guard.config.json': JSON.stringify({ i18n: { file: 'locales.json', locale: 'en' } }),
+      'tql.config.json': JSON.stringify({ i18n: { file: 'locales.json', locale: 'en' } }),
       'locales.json': JSON.stringify({ en: { page: { empty: 'Select a project' } }, ko: { x: 'Not used here' } }),
       'a.test.tsx': "it('t', () => { screen.getByText('Select a project'); screen.getByText('Not used here'); });",
     });
@@ -118,7 +118,7 @@ describe('설정', () => {
 
   it('i18n.match 에 맞는 문구만 카탈로그로 쓴다', () => {
     const root = createRepo({
-      'test-value-guard.config.json': JSON.stringify({ i18n: { file: 'ko.json', match: '[가-힣]' } }),
+      'tql.config.json': JSON.stringify({ i18n: { file: 'ko.json', match: '[가-힣]' } }),
       'ko.json': JSON.stringify({ a: '프로젝트를 선택하세요', b: 'Windows' }),
       'a.test.tsx': "it('t', () => { screen.getByText('프로젝트를 선택하세요'); screen.getByText('Windows'); });",
     });
@@ -130,7 +130,7 @@ describe('설정', () => {
     ['모르는 규칙', { rules: ['sheet-copy-assertion'] }, 'Unknown rule: sheet-copy-assertion'],
     ['없는 tsconfig', { tsconfig: 'missing.json' }, 'tsconfig not found: missing.json'],
   ])('%s 는 종료 코드 2 로 알린다', (_name, config, message) => {
-    const root = createRepo({ 'test-value-guard.config.json': JSON.stringify(config) });
+    const root = createRepo({ 'tql.config.json': JSON.stringify(config) });
     const { code, stderr } = run(root, 'scan');
     expect(code).toBe(2);
     expect(stderr).toContain(message);

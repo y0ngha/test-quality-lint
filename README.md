@@ -1,4 +1,4 @@
-# test-value-guard
+# test-quality-lint (tql)
 
 회귀를 잡지 못하는 테스트를 찾는 CLI다. 소스가 잘못 바뀌어도 계속 통과하는 테스트를 정적으로 판정하고, 기준선에 없는 진단만 신규로 알린다. 판정 대상은 아무것도 실행하지 않는 테스트, 항상 참인 단언, 본문이 같은 중복 테스트, 저장소 파일을 텍스트로 읽는 테스트, 번역 문장을 그대로 단언하는 테스트 다섯 가지다.
 
@@ -10,14 +10,14 @@
 
 Node 22.14 이상이 필요하다. 아직 npm 에 배포하지 않았으므로 저장소를 받아 `pnpm install` 한 뒤 `node <경로>/src/cli.mjs` 로 실행하거나 `pnpm link --global` 로 연결한다.
 
-작업 디렉터리를 검사할 저장소의 루트로 본다. 설정과 출력의 모든 경로는 작업 디렉터리 기준이다.
+명령 이름은 `tql` 이고, 같은 명령을 `test-quality-lint` 로도 부를 수 있다. 작업 디렉터리를 검사할 저장소의 루트로 본다. 설정과 출력의 모든 경로는 작업 디렉터리 기준이다.
 
 ```sh
-test-value-guard check            # 기준선에 없는 진단이 있으면 종료 코드 1
-test-value-guard write            # 기준선을 현재 진단으로 다시 쓴다
-test-value-guard scan [경로...]   # 경로 아래의 진단을 기준선과 무관하게 모두 보여 준다
-test-value-guard scan --json      # 진단을 JSON 배열로 낸다
-test-value-guard --help
+tql check          # 기준선에 없는 진단이 있으면 종료 코드 1
+tql write          # 기준선을 현재 진단으로 다시 쓴다
+tql scan [경로...] # 경로 아래의 진단을 기준선과 무관하게 모두 보여 준다
+tql scan --json    # 진단을 JSON 배열로 낸다
+tql --help
 ```
 
 종료 코드는 세 가지다. 0 은 통과, 1 은 `check` 에서 신규 진단이 나온 경우, 2 는 설정 오류나 기준선 누락처럼 실행 자체가 잘못된 경우다.
@@ -26,13 +26,13 @@ test-value-guard --help
 
 ## 설정
 
-작업 디렉터리에 `test-value-guard.config.json` 이 있으면 읽는다. 다른 위치의 파일은 `--config <경로>` 로 준다. 명시한 파일이 없으면 종료 코드 2 로 끝난다. 모든 키는 생략할 수 있고, 모르는 키가 있으면 오타로 보고 거부한다.
+작업 디렉터리에 `tql.config.json` 이 있으면 읽는다. 다른 위치의 파일은 `--config <경로>` 로 준다. 명시한 파일이 없으면 종료 코드 2 로 끝난다. 모든 키는 생략할 수 있고, 모르는 키가 있으면 오타로 보고 거부한다.
 
 ```json
 {
   "include": ["src/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
   "exclude": ["**/node_modules", "**/dist"],
-  "baseline": "test-value-baseline.json",
+  "baseline": "tql-baseline.json",
   "tsconfig": "tsconfig.json",
   "rules": ["inert-test", "vacuous-assertion", "duplicate-test", "source-text-read", "i18n-literal-assertion"],
   "fixtureModulePattern": "(?:^|/)(?:__fixtures__|__mocks__|fixtures?|mocks?)/",
@@ -45,7 +45,7 @@ test-value-guard --help
 | --- | --- | --- |
 | `include` | 모든 `*.test.*`, `*.spec.*` | 검사할 테스트 파일 glob |
 | `exclude` | `node_modules`, `dist`, `build`, `coverage`, `.git` | 건너뛸 경로 glob |
-| `baseline` | `test-value-baseline.json` | 기준선 파일 |
+| `baseline` | `tql-baseline.json` | 기준선 파일 |
 | `tsconfig` | `tsconfig.json` | import 해석에 쓸 tsconfig |
 | `rules` | 다섯 개 전부 | 켤 규칙 |
 | `fixtureModulePattern` | `fixtures`, `mocks`, `test-utils`, `factory` 등 | 테스트 데이터로 볼 모듈 경로의 정규식 |
@@ -132,7 +132,7 @@ vitest 와 jest 를 함께 본다. `expect` 는 전역이거나 `vitest`, `@jest
 엔진은 파싱한 파일을 끝까지 캐시한다. 테스트 파일 1만 3천 개 규모에서 최대 메모리가 4.3GB 안팎으로, Node 의 기본 힙 한도에 가깝다. 그보다 큰 저장소에서 `JavaScript heap out of memory` 가 나면 힙을 늘려 실행한다.
 
 ```sh
-NODE_OPTIONS=--max-old-space-size=8192 test-value-guard check
+NODE_OPTIONS=--max-old-space-size=8192 tql check
 ```
 
 ## 구조

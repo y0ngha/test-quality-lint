@@ -1,10 +1,11 @@
 {
-  "name": "test-value-guard",
+  "name": "test-quality-lint",
   "version": "0.1.0",
   "description": "Flag tests that cannot catch regressions: inert tests, always-true assertions, duplicates, source-text reads and translated-sentence assertions.",
   "type": "module",
   "bin": {
-    "test-value-guard": "src/cli.mjs"
+    "test-quality-lint": "src/cli.mjs",
+    "tql": "src/cli.mjs"
   },
   "files": [
     "src"
