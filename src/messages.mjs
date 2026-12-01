@@ -8,6 +8,7 @@ export const RULE_MESSAGES = {
   'duplicate-test': 'Test duplicates another test in the same scope',
   'source-text-read': 'Test reads repository files as text',
   'i18n-literal-assertion': 'Test asserts a translated sentence instead of its message id',
+  'real-time-wait': 'Test waits real time on a timer',
 };
 
 const KIND_DETAILS = {
@@ -17,6 +18,11 @@ const KIND_DETAILS = {
     existence: 'It only checks that a function or class is defined. The type checker already fails if it is missing',
     tautology: 'It compares values written in the test. It passes whatever the source does',
     mock: 'It calls a mock it just created and asserts only that mock',
+  },
+  'real-time-wait': {
+    sleep:
+      'The test gets that much slower and its result shifts with load. Wait for the result with `findBy` / `waitFor(condition)`, or turn on fake timers and flush them with `vi.runOnlyPendingTimers()` / `jest.runOnlyPendingTimers()`',
+    tick: 'It relies on the code finishing within one turn of the event loop. One more async step breaks it silently. Wait for the result with `findBy` / `waitFor(condition)`',
   },
   'vacuous-assertion': {
     'fixed-value':

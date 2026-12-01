@@ -16,6 +16,8 @@ describe('messages', () => {
       { rule: 'source-text-read', kind: 'raw-import', subject: './x?raw' },
       { rule: 'source-text-read', kind: 'file-read', subject: 'node:fs' },
       { rule: 'i18n-literal-assertion' },
+      { rule: 'real-time-wait', kind: 'sleep' },
+      { rule: 'real-time-wait', kind: 'tick' },
     ];
     expect(Object.keys(RULE_MESSAGES).sort()).toEqual([...RULES].sort());
     for (const finding of findings) {

@@ -1,6 +1,6 @@
 # test-quality-lint (tql)
 
-회귀를 잡지 못하는 테스트를 찾는 CLI다. 소스가 잘못 바뀌어도 계속 통과하는 테스트를 정적으로 판정하고, 기준선에 없는 진단만 신규로 알린다. 판정 대상은 아무것도 실행하지 않는 테스트, 항상 참인 단언, 본문이 같은 중복 테스트, 저장소 파일을 텍스트로 읽는 테스트, 번역 문장을 그대로 단언하는 테스트 다섯 가지다.
+회귀를 잡지 못하는 테스트를 찾는 CLI다. 소스가 잘못 바뀌어도 계속 통과하는 테스트를 정적으로 판정하고, 기준선에 없는 진단만 신규로 알린다. 판정 대상은 아무것도 실행하지 않는 테스트, 항상 참인 단언, 본문이 같은 중복 테스트, 저장소 파일을 텍스트로 읽는 테스트, 번역 문장을 그대로 단언하는 테스트, 타이머로 실제 시간을 기다리는 테스트 여섯 가지다.
 
 원칙은 "증명하지 못하면 통과"다. 걸린 테스트는 지우거나 고치라고 요구하므로 오탐이 곧 사고다. 그래서 핵심 규칙은 추측하지 않고 계산한다. 테스트가 import 한 값을 소스의 리터럴 선언까지 따라가 실제 값으로 만들고, 그 값만으로 단언이 성립하는지 확인한다. 계산하지 못한 값이 닿은 단언은 판정하지 않는다.
 
@@ -34,7 +34,7 @@ tql --help
   "exclude": ["**/node_modules", "**/dist"],
   "baseline": "tql-baseline.json",
   "tsconfig": "tsconfig.json",
-  "rules": ["inert-test", "vacuous-assertion", "duplicate-test", "source-text-read", "i18n-literal-assertion"],
+  "rules": ["inert-test", "vacuous-assertion", "duplicate-test", "source-text-read", "i18n-literal-assertion", "real-time-wait"],
   "fixtureModulePattern": "(?:^|/)(?:__fixtures__|__mocks__|fixtures?|mocks?)/",
   "globModules": ["fast-glob", "glob", "tinyglobby"],
   "i18n": { "file": "locales/ko.json", "locale": "ko", "minLength": 4, "match": "[가-힣]" }
@@ -47,7 +47,7 @@ tql --help
 | `exclude` | `node_modules`, `dist`, `build`, `coverage`, `.git` | 건너뛸 경로 glob |
 | `baseline` | `tql-baseline.json` | 기준선 파일 |
 | `tsconfig` | `tsconfig.json` | import 해석에 쓸 tsconfig |
-| `rules` | 다섯 개 전부 | 켤 규칙 |
+| `rules` | 여섯 개 전부 | 켤 규칙 |
 | `fixtureModulePattern` | `fixtures`, `mocks`, `test-utils`, `factory` 등 | 테스트 데이터로 볼 모듈 경로의 정규식 |
 | `globModules` | `fast-glob`, `glob`, `tinyglobby` | 파일을 열거하는 모듈 |
 | `i18n` | 없음 | 문구 카탈로그. 없으면 `i18n-literal-assertion` 이 꺼진다 |
@@ -117,6 +117,17 @@ CLI 나 빌드 도구처럼 픽스처 파일을 직접 읽는 것이 정상인 �
 
 테스트가 넣은 데이터는 잡지 않는다. 같은 문장이 파일의 다른 문자열, JSX 글자, 템플릿에 있거나, 낱말을 조각내 이어 붙인 형태로 있거나, `fixtureModulePattern` 에 맞는 모듈에 있으면 데이터로 본다. `toBe` 같은 값 비교와 파일에서 직접 정의한 같은 이름의 함수도 보지 않는다.
 
+### real-time-wait: 타이머로 실제 시간을 기다리는 테스트
+
+`new Promise((resolve) => setTimeout(resolve, N))` 처럼 타이머 콜백이 `resolve` 를 넘기거나 부르기만 하는 Promise 를 잡는다. 테스트 본문, 훅, 헬퍼(`const sleep = (ms) => ...`) 어디에 있든 그 Promise 를 만든 자리에서 잡는다. 테스트 밖에 있으면 둘러싼 선언 이름이나 훅 이름(`beforeEach`)을 대상으로 쓴다.
+
+- `sleep`: 지연이 0 보다 크거나 변수다. 그만큼 테스트가 느려지고 부하에 따라 결과가 흔들린다. 기다리는 결과를 `findBy`, `waitFor(조건)` 으로 기다리거나, 가짜 타이머를 켜고 흘린다.
+- `tick`: 0ms, 지연 없는 `setTimeout`, `setImmediate` 로 한 차례 흘린다. 실제 대기는 짧지만 "한 차례면 끝나겠지" 라는 구현 순서에 기대어, 소스의 비동기 단계가 하나 늘면 조용히 깨진다. 기다리는 결과를 직접 기다린다.
+
+가짜 타이머(`useFakeTimers`)를 쓰는 파일에서 목 구현(`vi.fn`, `jest.fn`, `mockImplementation`)이나 `queryFn`, `mutationFn` 안에서 응답을 늦추는 Promise 는 잡지 않는다. 가짜 시계가 그 지연을 넘기므로 실제로 기다리지 않는다. 가짜 타이머가 없는 파일이면 그 지연도 실제로 기다리므로 잡는다. `resolve` 를 부르지 않는 타이머, 파일에서 직접 정의한 `setTimeout`, Promise 밖의 타이머도 잡지 않는다.
+
+이 규칙은 테스트가 직접 거는 타이머만 본다. 소스의 디바운스나 라이브러리 지연을 `findBy`, `waitFor` 가 실제 시간으로 기다리는 경우는 코드 모양으로 알 수 없어 잡지 못한다.
+
 ### 테스트 러너
 
 vitest 와 jest 를 함께 본다. `expect` 는 전역이거나 `vitest`, `@jest/globals` 에서 가져온 것만 단언으로 친다. 목 함수는 `vi.fn` 과 `jest.fn` 을 알아본다. 모듈 목은 `vi` 나 `jest` 의 `mock`, `doMock`, `unstable_mockModule` 호출을 알아보고, 첫 인자가 문자열이거나 `import('...')` 일 때만 대상 모듈을 안다.
@@ -144,7 +155,7 @@ NODE_OPTIONS=--max-old-space-size=8192 tql check
 | `src/resolver.mjs`                | tsconfig 를 따르는 import 해석                           |
 | `src/baseline.mjs`                | 지문과 기준선 대조                                       |
 | `src/messages.mjs`                | 진단 문구                                                |
-| `src/engine/value-rules.mjs`      | 규칙 다섯 개. 진단에는 `rule`, `kind` 같은 코드만 담는다 |
+| `src/engine/value-rules.mjs`      | 규칙 여섯 개. 진단에는 `rule`, `kind` 같은 코드만 담는다 |
 | `src/engine/static-evaluator.mjs` | 식을 실행 없이 실제 값으로 계산한다                      |
 | `src/engine/static-values.mjs`    | 계산한 값으로 매처가 성립하는지 비교한다                 |
 | `src/engine/render-results.mjs`   | 렌더 결과 추적                                           |

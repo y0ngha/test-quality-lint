@@ -27,6 +27,7 @@ import { isMockFunctionFactory, mockedModulesOf } from './test-runner.mjs';
  * - `duplicate-test`: `duplicateOf: { line, title }`
  * - `source-text-read` kind: `raw-import`, `file-read`
  * - `i18n-literal-assertion`: 없음
+ * - `real-time-wait` kind: `sleep`(지연을 두고 기다림), `tick`(0ms, setImmediate 로 한 차례 흘림)
  */
 export const RULES = Object.freeze([
   'inert-test',
@@ -34,6 +35,7 @@ export const RULES = Object.freeze([
   'duplicate-test',
   'source-text-read',
   'i18n-literal-assertion',
+  'real-time-wait',
 ]);
 
 const TEST_BASES = new Set(['it', 'test']);
@@ -75,6 +77,10 @@ const MOCK_IMPLEMENTATION_SETTERS = new Set(['mockImplementation', 'mockImplemen
 const REPEATED_CALL_PATTERN = /again|twice|second|repeat|idempot|두 번|두번|다시|반복|연속|재호출|재실행|한 번 더/iu;
 const SELF_COMPARISON_MATCHERS = new Set(['toBe', 'toEqual', 'toStrictEqual']);
 const FILE_MODULES = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']);
+const TIMER_FUNCTIONS = new Set(['setTimeout', 'setImmediate']);
+/** 목 응답을 늦추는 자리. 가짜 타이머를 쓰는 파일에서는 시계가 이 지연을 넘기므로 실제로 기다리지 않는다 */
+const SIMULATED_LATENCY_PROPERTIES = new Set(['queryFn', 'mutationFn']);
+const FAKE_TIMERS_PATTERN = /\buseFakeTimers\s*\(/u;
 export const DEFAULT_GLOB_MODULES = Object.freeze(['fast-glob', 'glob', 'tinyglobby']);
 const FILE_READ_PATTERN = /\b(?:readFileSync|readFile|readdirSync|readdir|opendirSync|createReadStream)\b/u;
 /** 파일을 쓰는 테스트는 자기가 만든 파일을 테스트 대상에 먹이는 것이다. 저장소를 읽는 것이 아니다 */
@@ -746,6 +752,136 @@ export const createProject = (host, options = {}) => {
     return findings;
   };
 
+  // --- real-time-wait --------------------------------------------------------
+
+  /** `resolve` 를 그대로 넘기거나 `() => resolve()` 처럼 부르기만 하는 타이머 콜백인가 */
+  const resolvesWith = (callback, resolveName) => {
+    if (!callback) {
+      return false;
+    }
+    if (ts.isIdentifier(callback)) {
+      return callback.text === resolveName;
+    }
+    if (!isFunctionLike(callback)) {
+      return false;
+    }
+    let calls = false;
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === resolveName) {
+        calls = true;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(callback.body);
+    return calls;
+  };
+
+  /** 목 구현이나 `queryFn` 안에서 응답을 늦추는 Promise 인가 */
+  const isSimulatedLatency = (node) => {
+    for (let current = node.parent; current && !ts.isSourceFile(current); current = current.parent) {
+      if (!isFunctionLike(current)) {
+        continue;
+      }
+      const { parent } = current;
+      if (ts.isPropertyAssignment(parent) && ts.isIdentifier(parent.name)) {
+        if (SIMULATED_LATENCY_PROPERTIES.has(parent.name.text)) {
+          return true;
+        }
+      }
+      if (ts.isCallExpression(parent) && parent.arguments.includes(current)) {
+        const callee = parent.expression;
+        if (ts.isPropertyAccessExpression(callee)) {
+          const method = callee.name.text;
+          if (MOCK_IMPLEMENTATION_SETTERS.has(method) || isMockFunctionFactory(callee.expression, method)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  /**
+   * 테스트가 실제 시간을 재우는 자리. `new Promise((resolve) => setTimeout(resolve, N))` 처럼 타이머로
+   * 푸는 Promise 를 잡는다. 지연이 있으면 그만큼 실제로 기다리고(`sleep`), 0ms, setImmediate 는 "한 차례면
+   * 끝나겠지" 라는 구현 순서에 기댄다(`tick`). 가짜 타이머를 쓰는 파일의 목 응답 지연은 시계가 넘기므로 뺀다.
+   */
+  const findRealTimeWaits = (file, blocks) => {
+    const findings = [];
+    const { sourceFile } = file;
+    const usesFakeTimers = FAKE_TIMERS_PATTERN.test(sourceFile.text);
+    const subjectOf = (node) => {
+      const block = blocks.find(
+        (candidate) => candidate.callback && candidate.callback.pos <= node.pos && node.end <= candidate.callback.end,
+      );
+      if (block) {
+        return block.titlePath;
+      }
+      for (let current = node.parent; current && !ts.isSourceFile(current); current = current.parent) {
+        if ((ts.isVariableDeclaration(current) || ts.isFunctionDeclaration(current)) && current.name) {
+          return current.name.getText(sourceFile);
+        }
+        if (ts.isCallExpression(current) && ts.isIdentifier(current.expression)) {
+          return current.expression.text;
+        }
+      }
+      return '(module)';
+    };
+    const kindOf = (timerCall) => {
+      if (timerCall.expression.text === 'setImmediate') {
+        return 'tick';
+      }
+      const delay = timerCall.arguments[1];
+      if (!delay) {
+        return 'tick';
+      }
+      return ts.isNumericLiteral(delay) && Number(delay.text) === 0 ? 'tick' : 'sleep';
+    };
+    const visit = (node) => {
+      if (
+        ts.isNewExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'Promise' &&
+        isGlobal(node.expression, file)
+      ) {
+        const executor = node.arguments?.[0];
+        const resolveParameter = executor && isFunctionLike(executor) ? executor.parameters[0] : undefined;
+        if (resolveParameter && ts.isIdentifier(resolveParameter.name)) {
+          const resolveName = resolveParameter.name.text;
+          let timerCall;
+          const findTimer = (child) => {
+            if (
+              !timerCall &&
+              ts.isCallExpression(child) &&
+              ts.isIdentifier(child.expression) &&
+              TIMER_FUNCTIONS.has(child.expression.text) &&
+              isGlobal(child.expression, file) &&
+              resolvesWith(child.arguments[0], resolveName)
+            ) {
+              timerCall = child;
+              return;
+            }
+            ts.forEachChild(child, findTimer);
+          };
+          findTimer(executor.body);
+          if (timerCall && !(usesFakeTimers && isSimulatedLatency(node))) {
+            const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+            findings.push({
+              rule: 'real-time-wait',
+              kind: kindOf(timerCall),
+              line: line + 1,
+              column: character + 1,
+              subject: subjectOf(node),
+            });
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return findings;
+  };
+
   // --- i18n-literal-assertion ------------------------------------------------
 
   /** 테스트가 import 한 픽스처, 목 모듈의 글자. 여기 있는 문장은 테스트가 넣은 데이터다 */
@@ -854,6 +990,7 @@ export const createProject = (host, options = {}) => {
     const findings = [
       ...(enabled.has('source-text-read') ? findSourceReads(file) : []),
       ...(enabled.has('i18n-literal-assertion') ? findCopyAssertions(file) : []),
+      ...(enabled.has('real-time-wait') ? findRealTimeWaits(file, blocks) : []),
     ];
     const positionOf = (node) => {
       const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));

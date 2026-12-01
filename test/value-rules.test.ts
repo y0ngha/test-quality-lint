@@ -354,6 +354,69 @@ describe('duplicate-test', () => {
   });
 });
 
+describe('real-time-wait', () => {
+  const waits = (kind: string, subject = 't') => [{ rule: 'real-time-wait', kind, subject }];
+  const onlyWaits = (body: string) =>
+    analyze({ 'src/a.test.ts': body }, 'src/a.test.ts', { rules: ['real-time-wait'] });
+
+  it('지연을 두고 Promise 를 타이머로 풀면 sleep 으로 잡는다', () => {
+    expect(onlyWaits("it('t', async () => { await new Promise((r) => setTimeout(r, 50)); });")).toEqual(waits('sleep'));
+  });
+
+  it('0ms 와 setImmediate, 지연 없는 setTimeout 은 tick 으로 잡는다', () => {
+    const body = [
+      "it('t', async () => {",
+      '  await new Promise((resolve) => setTimeout(resolve, 0));',
+      '  await new Promise((resolve) => setImmediate(resolve));',
+      '  await new Promise<void>((resolve) => { setTimeout(() => resolve()); });',
+      '});',
+    ].join('\n');
+    expect(onlyWaits(body)).toEqual([...waits('tick'), ...waits('tick'), ...waits('tick')]);
+  });
+
+  it('지연이 변수면 값을 몰라도 sleep 으로 잡고, 헬퍼는 선언 이름으로 묶는다', () => {
+    const body =
+      "const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));\nit('t', async () => { await sleep(10); });";
+    expect(onlyWaits(body)).toEqual(waits('sleep', 'sleep'));
+  });
+
+  it('beforeEach 안의 대기는 훅 이름으로 묶는다', () => {
+    expect(onlyWaits('beforeEach(async () => { await new Promise((r) => setTimeout(r, 0)); });')).toEqual(
+      waits('tick', 'beforeEach'),
+    );
+  });
+
+  it('가짜 타이머를 쓰는 파일의 목 응답 지연은 시계가 넘기므로 잡지 않는다', () => {
+    const body = [
+      'vi.useFakeTimers();',
+      'const fetcher = vi.fn(() => new Promise((r) => setTimeout(r, 200)));',
+      'fetcher.mockImplementation(() => new Promise((r) => setTimeout(r, 200)));',
+      'const options = { queryFn: () => new Promise((r) => setTimeout(r, 200)) };',
+      "it('t', () => {});",
+    ].join('\n');
+    expect(onlyWaits(body)).toEqual([]);
+  });
+
+  it('가짜 타이머가 없으면 목 응답 지연도 실제로 기다리므로 잡는다', () => {
+    const body = "const options = { queryFn: () => new Promise((r) => setTimeout(r, 200)) };\nit('t', () => {});";
+    expect(onlyWaits(body)).toEqual(waits('sleep', 'options'));
+  });
+
+  it('가짜 타이머를 쓰는 파일이어도 테스트 본문의 대기는 잡는다', () => {
+    const body = "vi.useFakeTimers();\nit('t', async () => { await new Promise((r) => setTimeout(r, 0)); });";
+    expect(onlyWaits(body)).toEqual(waits('tick'));
+  });
+
+  it('resolve 를 부르지 않는 타이머, 지역에서 정의한 setTimeout, Promise 밖의 타이머는 잡지 않는다', () => {
+    const body = [
+      "it('a', async () => { await new Promise((resolve) => { setTimeout(() => console.log('x'), 10); resolve(1); }); });",
+      "it('b', async () => { const setTimeout = (fn: () => void) => fn(); await new Promise((r) => setTimeout(r)); });",
+      "it('c', () => { setTimeout(() => {}, 10); });",
+    ].join('\n');
+    expect(onlyWaits(body)).toEqual([]);
+  });
+});
+
 describe('source-text-read', () => {
   const READ = "\nit('t', () => { expect(readFileSync(target, 'utf8')).toContain('x'); });";
   const reads = (subject: string, kind = 'file-read') => [{ rule: 'source-text-read', kind, subject }];
@@ -624,7 +687,7 @@ describe('옵션', () => {
 
   it('기본은 모든 규칙을 켠다', () => {
     expect(analyze(files).map((finding) => finding.rule)).toEqual(['source-text-read', 'inert-test']);
-    expect(RULES).toHaveLength(5);
+    expect(RULES).toHaveLength(6);
   });
 
   it('rules 에 적은 규칙만 판정한다', () => {

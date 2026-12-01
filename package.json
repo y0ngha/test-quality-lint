@@ -1,7 +1,7 @@
 {
   "name": "test-quality-lint",
   "version": "0.1.0",
-  "description": "Flag tests that cannot catch regressions: inert tests, always-true assertions, duplicates, source-text reads and translated-sentence assertions.",
+  "description": "Flag tests that cannot catch regressions: inert tests, always-true assertions, duplicates, source-text reads, translated-sentence assertions and real-time timer waits.",
   "type": "module",
   "bin": {
     "test-quality-lint": "src/cli.mjs",
