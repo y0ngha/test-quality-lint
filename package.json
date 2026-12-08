@@ -1,7 +1,7 @@
 {
   "name": "test-quality-lint",
   "version": "0.1.0",
-  "description": "Flag tests that cannot catch regressions: inert tests, always-true assertions, duplicates, source-text reads, translated-sentence assertions and real-time timer waits.",
+  "description": "Find tests that cannot catch regressions: inert tests, always-true assertions, duplicates, source-text reads, translated-text assertions and real-time waits.",
   "keywords": [
     "test",
     "testing",
@@ -11,7 +11,11 @@
     "jest",
     "assertion",
     "regression",
-    "cli"
+    "cli",
+    "static-analysis",
+    "code-quality",
+    "ci",
+    "ai"
   ],
   "author": "y0ngha",
   "homepage": "https://github.com/y0ngha/test-quality-lint#readme",
@@ -28,7 +32,8 @@
     "tqlint": "src/cli.mjs"
   },
   "files": [
-    "src"
+    "src",
+    "README.ko.md"
   ],
   "engines": {
     "node": ">=22.14"
