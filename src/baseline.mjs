@@ -41,11 +41,11 @@ export const selectAdded = (findings, baselineFingerprints) => {
 
 export const readBaseline = (baselinePath) => {
   if (!existsSync(baselinePath)) {
-    throw new Error(`Baseline not found: ${baselinePath}. Run "tql write" first.`);
+    throw new Error(`Baseline not found: ${baselinePath}. Run "tqlint write" first.`);
   }
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
   if (baseline.baselineVersion !== BASELINE_VERSION || !Array.isArray(baseline.fingerprints)) {
-    throw new Error(`Unsupported baseline format: ${baselinePath}. Run "tql write" again.`);
+    throw new Error(`Unsupported baseline format: ${baselinePath}. Run "tqlint write" again.`);
   }
   return baseline.fingerprints;
 };

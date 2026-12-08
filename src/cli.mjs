@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tql CLI. 작업 디렉터리를 저장소 루트로 보고, 테스트 파일을 전수로 읽어 기준선과 대조한다.
+ * tqlint CLI. 작업 디렉터리를 저장소 루트로 보고, 테스트 파일을 전수로 읽어 기준선과 대조한다.
  *
  * 왜 전수인가. 테스트 하나의 판정이 그 테스트가 import 한 소스의 선언 모양에 달려 있어서, 소스만
  * 고쳐도 판정이 달라진다. 변경된 테스트만 보면 놓친다.
@@ -15,7 +15,7 @@ import { createProject } from './engine/value-rules.mjs';
 import { describeFinding, RULE_MESSAGES } from './messages.mjs';
 import { createResolver, loadCompilerOptions } from './resolver.mjs';
 
-const USAGE = `Usage: tql <command> [options]
+const USAGE = `Usage: tqlint <command> [options]
 
 Commands:
   check              Fail (exit 1) when a finding is not in the baseline
@@ -23,7 +23,7 @@ Commands:
   scan [paths...]    Show every finding under the paths, ignoring the baseline
 
 Options:
-  --config <path>    Config file (default: tql.config.json if present)
+  --config <path>    Config file (default: tqlint.config.json if present)
   --json             scan only: print findings as JSON
   -h, --help         Show this help`;
 
@@ -86,18 +86,18 @@ const check = (root, config) => {
     findings.map((finding) => finding.fingerprint),
   );
   if (resolved.length > 0) {
-    console.log(`[tql] ${resolved.length} resolved (run "tql write" to shrink the baseline)`);
+    console.log(`[tqlint] ${resolved.length} resolved (run "tqlint write" to shrink the baseline)`);
   }
   if (added.length === 0) {
     console.log(
-      `[tql] 0 new (${testFiles.length} test files, ${findings.length} current, ${baselineFingerprints.length} in baseline)`,
+      `[tqlint] 0 new (${testFiles.length} test files, ${findings.length} current, ${baselineFingerprints.length} in baseline)`,
     );
     return 0;
   }
-  console.error(`[tql] ${added.length} new (${countByRule(added)})\n`);
+  console.error(`[tqlint] ${added.length} new (${countByRule(added)})\n`);
   console.error(added.map(formatFinding).join('\n\n'));
   console.error('\nThese tests or assertions keep passing when the source breaks. Fix them as each finding says.');
-  console.error('Do not run "tql write" just to make this pass.');
+  console.error('Do not run "tqlint write" just to make this pass.');
   return 1;
 };
 
@@ -108,7 +108,7 @@ const write = (root, config) => {
     path.resolve(root, config.baseline),
     findings.map((finding) => finding.fingerprint),
   );
-  console.log(`[tql] baseline written: ${findings.length} findings (${countByRule(findings)})`);
+  console.log(`[tqlint] baseline written: ${findings.length} findings (${countByRule(findings)})`);
   return 0;
 };
 
@@ -129,7 +129,7 @@ const scanPaths = (root, config, targets, { json }) => {
   if (findings.length > 0) {
     console.log(findings.map(formatFinding).join('\n\n'));
   }
-  console.log(`\n[tql] ${selected.length} files, ${findings.length} findings (${countByRule(findings)})`);
+  console.log(`\n[tqlint] ${selected.length} files, ${findings.length} findings (${countByRule(findings)})`);
   return 0;
 };
 
@@ -165,7 +165,7 @@ const main = (argv) => {
     console.error(`Unknown command: ${command}\n\n${USAGE}`);
     return 2;
   } catch (error) {
-    console.error(`[tql] ${error.message}`);
+    console.error(`[tqlint] ${error.message}`);
     return 2;
   }
 };
