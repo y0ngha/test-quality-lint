@@ -4,6 +4,10 @@ English | [한국어](README.ko.md)
 
 A CLI that finds tests that cannot catch regressions.
 
+[![npm](https://img.shields.io/npm/v/test-quality-lint?style=flat&color=black)](https://www.npmjs.com/package/test-quality-lint)
+[![downloads](https://img.shields.io/npm/dw/test-quality-lint?style=flat&color=black)](https://www.npmjs.com/package/test-quality-lint)
+[![license](https://img.shields.io/badge/license-MIT-black?style=flat)](./LICENSE)
+
 ## Why
 
 AI writes tests in bulk, and more and more of them verify nothing.
