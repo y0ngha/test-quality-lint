@@ -4,6 +4,10 @@
 
 회귀를 잡지 못하는 테스트를 찾는 CLI.
 
+[![npm](https://img.shields.io/npm/v/test-quality-lint?style=flat&color=black)](https://www.npmjs.com/package/test-quality-lint)
+[![downloads](https://img.shields.io/npm/dw/test-quality-lint?style=flat&color=black)](https://www.npmjs.com/package/test-quality-lint)
+[![license](https://img.shields.io/badge/license-MIT-black?style=flat)](./LICENSE)
+
 ## 왜 필요한가
 
 AI 가 테스트를 대량으로 작성하면서, 아무것도 검증하지 않는 테스트가 늘어난다.
